@@ -1,0 +1,40 @@
+{
+  "evaluation": {
+    "source": {
+      "name": "failure_rate",
+      "display": "failure_rate",
+      "aggregation": "AGGREGATION_UNSPECIFIED"
+    },
+    "comparison_operator": "GREATER_THAN",
+    "threshold": {
+      "value": {
+        "double_value": 0.15
+      }
+    },
+    "notification": {}
+  },
+  "schedule": {
+    "quartz_cron_schedule": "0 0 * * * ?",
+    "timezone_id": "UTC"
+  },
+  "query_lines": [
+    "WITH station_stats AS (",
+    "  SELECT",
+    "    station_id,",
+    "    COUNT(*) AS sessions_24h,",
+    "    AVG(CASE WHEN outcome <> 'Completed' THEN 1.0 ELSE 0.0 END) AS failure_rate",
+    "  FROM vg_practice.silver.charging_sessions",
+    "  WHERE plug_in_ts > TIMESTAMP '2026-12-01 00:00:00' - INTERVAL 24 HOURS",
+    "    AND plug_in_ts <= TIMESTAMP '2026-12-01 00:00:00'",
+    "  GROUP BY station_id",
+    "  HAVING COUNT(*) >= 5",
+    "     AND AVG(CASE WHEN outcome <> 'Completed' THEN 1.0 ELSE 0.0 END) > 0.15",
+    ")",
+    "SELECT",
+    "  station_id,",
+    "  sessions_24h,",
+    "  ROUND(failure_rate, 4) AS failure_rate",
+    "FROM station_stats",
+    "ORDER BY failure_rate DESC, sessions_24h DESC, station_id ASC;"
+  ]
+}
